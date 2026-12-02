@@ -67,6 +67,7 @@ public sealed class NocturnePlugin : BasePlugin
 
         AddTracked<NocturneMenu>();
         AddTracked<NocturneHud>();
+        AddTracked<NocturneSnow>();
         AddTracked<NocturneMenuButton>();
         AddTracked<NocturneAutoLobbyReturn>();
         AddTracked<Roster>();
