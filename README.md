@@ -209,6 +209,23 @@ For the best experience, disable or remove other mods before launching to avoid 
 
 ---
 
+## Asset Attribution
+
+Some assets included in this repository are modified versions of original Among Us game assets.
+
+
+
+Among Us and its original assets are the intellectual property of Innersloth LLC.
+
+
+
+These assets are excluded from the GPL-3.0 license covering NocturneMenu's source code and remain subject to their original ownership and licensing terms.
+
+
+
+For more information, see the [Among Us Mod Policy](https://www.innersloth.com/among-us-mod-policy/).
+
+---
 
 ## License
 
