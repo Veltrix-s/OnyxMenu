@@ -1,0 +1,160 @@
+using HarmonyLib;
+using InnerNet;
+
+namespace Nocturne.Patches;
+
+internal static class NocturneHostOptions
+{
+    private const int NormalMode = 1;
+    private const int FoolsMode = 3;
+    private const int ImpostorTitle = 133;
+    private const int SpeedTitle = 137;
+    private const float Floor = 0.00001f;
+
+    internal static bool SyncPass;
+
+    private static bool Loose => NocturneConfig.LooseHostOptions.Value;
+    private static bool MinStep => NocturneConfig.ForceMinValues.Value;
+    private static bool FourImp => NocturneConfig.FourImpostors.Value;
+
+    internal static bool TryStep(NumberOption option, float dir)
+    {
+        if (!Loose || KeepVanilla(option)) return HarmonyControl.Continue;
+        float inc = MinStep && !IsInt(option) ? 0.1f : option.Increment;
+        option.Value += inc * dir;
+        Refresh(option);
+        return HarmonyControl.SkipOriginal;
+    }
+
+    internal static void RelaxRange(NumberOption option)
+    {
+        if (!Loose || KeepVanilla(option))
+            return;
+        option.ValidRange = new FloatRange(Floor, 999999999f);
+        if (!IsInt(option) && option.Value < Floor)
+        {
+            option.Value = Floor;
+            option.UpdateValue();
+        }
+        RelaxData(option);
+    }
+
+    internal static bool TryImpostorCount(ref int count)
+    {
+        if (FourImp && !IsHnS())
+        {
+            if (CountPlayers() >= 9)
+            {
+                count = 4;
+                return HarmonyControl.SkipOriginal;
+            }
+        }
+
+        var mgr = GameOptionsManager.Instance;
+        if (!Loose || mgr == null || mgr.CurrentGameOptions == null)
+            return HarmonyControl.Continue;
+        count = mgr.CurrentGameOptions.NumImpostors;
+        return HarmonyControl.SkipOriginal;
+    }
+
+    internal static bool AllowSync()
+    {
+        if (!Loose || SyncPass)
+            return HarmonyControl.Continue;
+        return IsPublicLobby() ? HarmonyControl.Continue : HarmonyControl.SkipOriginal;
+    }
+
+    private static bool IsPublicLobby()
+    {
+        {
+            if (AmongUsClient.Instance == null) return false;
+            InnerNetClient c = AmongUsClient.Instance;
+            return c.IsGamePublic && !c.IsGameStarted;
+        }    }
+
+    private static bool KeepVanilla(NumberOption option)
+    {
+        if (IsRoleOption(option)) return true;
+        var mgr = GameOptionsManager.Instance;
+        if (mgr == null || mgr.CurrentGameOptions == null) return true;
+        int mode = (int)mgr.CurrentGameOptions.GameMode;
+        bool normal = mode == NormalMode || mode == FoolsMode;
+        int title = (int)option.Title;
+        if (normal && title == SpeedTitle) return true;
+        if (normal) return false;
+        return title == ImpostorTitle;
+    }
+
+    private static bool IsRoleOption(NumberOption option)
+    {
+        {
+            return option.GetComponentInParent<RolesSettingsMenu>() != null;
+        }    }
+
+    private static bool IsInt(NumberOption option)
+    {
+        {
+            var data = option.Data;
+            return data != null && data.TryCast<IntGameSetting>() != null;
+        }    }
+
+    private static void RelaxData(NumberOption option)
+    {
+        {
+            var data = option.Data;
+            if (data == null) return;
+            FloatGameSetting f = data.TryCast<FloatGameSetting>();
+            if (f != null)
+            {
+                f.ValidRange = new FloatRange(Floor, 999999999f);
+                return;
+            }
+            IntGameSetting i = data.TryCast<IntGameSetting>();
+            if (i != null)
+                i.ValidRange = new IntRange(0, 999999999);
+        }
+    }
+
+    private static int CountPlayers()
+    {
+        int n = 0;
+        {
+            var cur = PlayerControl.AllPlayerControls.GetEnumerator();
+            while (cur.MoveNext())
+            {
+                PlayerControl p = cur.Current;
+                if (p != null && p.Data != null && !p.Data.Disconnected)
+                    n++;
+            }
+        }
+        return n;
+    }
+
+    private static bool IsHnS()
+    {
+        {
+            if (GameManager.Instance != null && GameManager.Instance.IsHideAndSeek()) return true;
+            var mgr = GameOptionsManager.Instance;
+            if (mgr == null || mgr.CurrentGameOptions == null)
+                return false;
+            int mode = (int)mgr.CurrentGameOptions.GameMode;
+            return mode == 2 || mode == 4;
+        }    }
+
+    private static void Refresh(NumberOption option)
+    {
+        option.UpdateValue();
+        option.OnValueChanged.Invoke(option);
+        option.AdjustButtonsActiveState();
+    }
+}
+
+[HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.RpcSyncSettings))]
+internal static class OptionSyncPatch
+{
+    public static bool Prefix()
+    {
+        {
+            return NocturneHostOptions.AllowSync();
+        }    }
+}
